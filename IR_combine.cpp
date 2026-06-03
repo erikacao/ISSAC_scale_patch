@@ -75,7 +75,11 @@ map<string,vector<int>> read_in_file(vector<string> sample,vector<string> site,s
             string tmp2=tmp1.substr(tmp1.find(":")+1);
             string strand=tmp2.substr(0,tmp2.find(":"));
             string site_name=chr+":"+strand+":"+pos;
-            site_unused[site_name][i]+=1;
+            //site_unused[site_name][i]+=1; DEBUG AK
+            auto it = site_unused.find(site_name); // DEBUG AK
+            if (it != site_unused.end()) {         // DEBUG AK
+                it->second[i] += 1;                // DEBUG AK
+            }                                      // DEBUG AK
         }
         fin.close();
     }
@@ -83,31 +87,68 @@ map<string,vector<int>> read_in_file(vector<string> sample,vector<string> site,s
 }
 
 
-map<string,vector<string>> filter_output(map<string,vector<int>> site_used,map<string,vector<int>> site_unused){
+// +
+// PATCHED, AK
+
+map<string,vector<string>> filter_output(const map<string,vector<int>>& site_used,
+                                        map<string,vector<int>> site_unused) {
+    // 1) remove sites with zero nonsplit signal across all samples
     for (auto it = site_unused.begin(); it != site_unused.end(); ) {
-    int sum = 0;
-    for (const auto& s : it->second) {
-        sum += s;   // convert string to int
+        int sum = std::accumulate(it->second.begin(), it->second.end(), 0);
+        if (sum == 0) it = site_unused.erase(it);
+        else ++it;
     }
 
-    if (sum == 0) {
-        it = site_unused.erase(it); // erase returns next iterator
-    } else {
-        ++it;
-    }
-
-}
+    // 2) combine used/(used+unused) safely
     map<string,vector<string>> site_combined;
-    for (auto& [key, vec] : site_unused) {
-    for(int i=0;i<vec.size();i++){
-        string site_used_num=to_string(site_used[key][i]);
-        string site_total_num=to_string(site_used[key][i]+site_unused[key][i]);
-        string combined_num=site_used_num+":"+site_total_num;
-        site_combined[key].push_back(combined_num);
+
+    for (const auto& [key, unused_vec] : site_unused) {
+        const size_t n = unused_vec.size();
+        auto itU = site_used.find(key);
+
+        for (size_t i = 0; i < n; i++) {
+            int used = 0;
+            if (itU != site_used.end() && i < itU->second.size())
+                used = itU->second[i];
+
+            int unused = unused_vec[i];
+            site_combined[key].push_back(
+                to_string(used) + ":" + to_string(used + unused)
+            );
+        }
     }
-    }
+
     return site_combined;
 }
+
+// COMMENT OUT FOR DEBUG, AK
+//map<string,vector<string>> filter_output(map<string,vector<int>> site_used,map<string,vector<int>> site_unused){
+//    for (auto it = site_unused.begin(); it != site_unused.end(); ) {
+//    int sum = 0;
+//    for (const auto& s : it->second) {
+//        sum += s;   // convert string to int
+//    }
+//
+//    if (sum == 0) {
+//        it = site_unused.erase(it); // erase returns next iterator
+//    } else {
+// + +it;
+//    }
+
+// +
+//}
+//    map<string,vector<string>> site_combined;
+//    for (auto& [key, vec] : site_unused) {
+//    for(int i=0;i<vec.size();i++){
+//        string site_used_num=to_string(site_used[key][i]);
+//        string site_total_num=to_string(site_used[key][i]+site_unused[key][i]);
+//        string combined_num=site_used_num+":"+site_total_num;
+//        site_combined[key].push_back(combined_num);
+//    }
+//    }
+//    return site_combined;
+//}
+// -
 
 void print_IR(map<string,vector<string>> output_site,string out_file_prefix,vector<string> sample){
     ofstream fout(out_file_prefix+"_IR.site");

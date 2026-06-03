@@ -26,7 +26,9 @@ int pheno_group(int argc,char* argv[]);
 
 map<string,vector<int>> obtain_splice_intron(vector<string> sample,vector<string> site,string intron_file);
 map<string,vector<int>> read_in_file(vector<string> sample,vector<string> site,string file_pos,map<string,vector<int>> site_used);
-map<string,vector<string>> filter_output(map<string,vector<int>> site_used,map<string,vector<int>> site_unused);
+//map<string,vector<string>> filter_output(map<string,vector<int>> site_used,map<string,vector<int>> site_unused);
+map<string,vector<string>> filter_output(const map<string,vector<int>>& site_used,
+                                        map<string,vector<int>> site_unused); //added DEBUG AK
 void print_IR(map<string,vector<string>> output_site,string out_file_prefix,vector<string> sample);
 int IR_combine(int argc,char* argv[]);
 

@@ -156,7 +156,14 @@ int USRExtractor::parse_alignment_into_unspliced_read(bam_hdr_t *header, bam1_t 
     int n_cigar = aln->core.n_cigar;
     USR j1;
     uint8_t *cb = bam_aux_get(aln, "CB");  // Get the cell barcode
-    uint8_t *ub = bam_aux_get(aln, "UB");  // Get the UMI
+    // uint8_t *ub = bam_aux_get(aln, "UB");  // Get the UMI
+    
+    // PATCH TO DEAL WITH UM INSTEAD OF UB
+    uint8_t *ub = bam_aux_get(aln, "UB");  // Try UB first
+    if(ub == NULL) {
+    ub = bam_aux_get(aln, "UM");  // Fall back to UM
+    }    
+    
     if(!(cb&&ub))return 0;
     j1.CB = bam_aux2Z(cb); 
     j1.UB = bam_aux2Z(ub);
@@ -165,7 +172,12 @@ int USRExtractor::parse_alignment_into_unspliced_read(bam_hdr_t *header, bam1_t 
     if((chr_id>22)||(chr_id<1))return 0;
     int read_pos = aln->core.pos;
     string chr(header->target_name[chr_id]);
-    if(chr.find("chr")==string::npos)return 0;
+    
+    // PATCH TO ADD 'chr' PREFIX IF MISSING
+    if(chr.substr(0, 3) != "chr") {
+        chr = "chr" + chr;
+    }
+    
     j1.chrom = chr;
     j1.start = read_pos; 
     set_USR_strand_flag(aln, j1); 
@@ -270,9 +282,10 @@ int USRExtractor::identify_USR_from_BAM(){
             sort(sitelist[chrom_strand].begin(),sitelist[chrom_strand].end());
         }
         fin1.close();
-        for(int i=0;i<sitelist["chr1:+"].size();i++){
-            cout<<sitelist["chr1:+"][i]<<endl;
-        }
+        // COMMENT OUT BECAUSE THIS PRINTS TOO MANY THINGS
+        // for(int i=0;i<sitelist["chr1:+"].size();i++){
+        //     cout<<sitelist["chr1:+"][i]<<endl;
+        // }
 
         for(int i=1;i<=22;i++){
             chrom_strand="chr"+to_string(i)+":+";
@@ -330,7 +343,8 @@ int USRExtractor::add_USR(USR j1) {
     for (int element : j1.site_pos){
         string key = j1.chrom + string(":") + to_string(element) + ":" + j1.strand + ":" + j1.CB + ":" + j1.UB;  
         USR_[key] +=1;
-        cout<<key<<"\t"<<USR_[key]<<endl;
+        // COMMENT OUT BECAUSE IT PRINTS WAY TOO MANY THINGS
+        // cout<<key<<"\t"<<USR_[key]<<endl;
     }
     
     return 0;

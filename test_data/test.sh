@@ -1,4 +1,4 @@
-###ISSAC test data
+# ##ISSAC test data
 
 ISSAC=../build/ISSAC
 ###Step1: junctions & nonsplit reads extract (finished)
@@ -42,7 +42,7 @@ $ISSAC IR_combine -s $sample \
   -i $total_intron_output \
   -o splice_phenotype_prepare/phenotype_file/test
 
-##filter sites in competative introns with low variance and high sparsity
+# #filter sites in competative introns with low variance and high sparsity
 
 site_file=splice_phenotype_prepare/phenotype_file/test.site
 filter_output=splice_phenotype_prepare/phenotype_file/test.filtered
@@ -56,7 +56,7 @@ $ISSAC pheno_output -r $site_file \
   -s $s \
   -n $n
 
-##filter sites in single intron clusters with low variance and high sparsity
+# #filter sites in single intron clusters with low variance and high sparsity
 
 site_file=splice_phenotype_prepare/phenotype_file/test_IR.site
 filter_output=splice_phenotype_prepare/phenotype_file/test_IR.filtered
@@ -68,7 +68,7 @@ $ISSAC pheno_output -r $site_file \
   -n $n
 
 
-###Step3: Model construction & QTL mapping (finished)
+# ##Step3: Model construction & QTL mapping (finished)
 
 site_pheno=model_construct_QTL_mapping/gdT_GZMBhi_meta5_test.filtered
 PC_file=model_construct_QTL_mapping/gdT_GZMBhi_meta5.PC
@@ -92,5 +92,5 @@ $ISSAC QTL -s $site_list \
   -w 500000 \
   -m $common_name \
   -t 1
-  
+
 

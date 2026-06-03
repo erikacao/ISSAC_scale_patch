@@ -353,10 +353,20 @@ int JunctionsExtractor::parse_alignment_into_junctions(bam_hdr_t *header, bam1_t
     int n_cigar = aln->core.n_cigar;
     Junction j1;
     uint8_t *cb = bam_aux_get(aln, "CB");  // Get the cell barcode
-    uint8_t *ub = bam_aux_get(aln, "UB");  // Get the UMI
+    //uint8_t *ub = bam_aux_get(aln, "UB");  // Get the UMI
+    //if((cb==NULL)||(ub==NULL)){
+    //    return 0;
+    //}
+    
+    // PATCH TO DEAL WITH UM INSTEAD OF UB
+    uint8_t *ub = bam_aux_get(aln, "UB");  // Try UB first
+    if(ub == NULL) {
+    ub = bam_aux_get(aln, "UM");  // Fall back to UM
+    }
     if((cb==NULL)||(ub==NULL)){
         return 0;
     }
+    
     j1.CB = bam_aux2Z(cb); 
     j1.UB = bam_aux2Z(ub);
     if (n_cigar <= 1) // max one cigar operation exists(likely all matches)
@@ -367,6 +377,13 @@ int JunctionsExtractor::parse_alignment_into_junctions(bam_hdr_t *header, bam1_t
     string chr(header->target_name[chr_id]);
     uint32_t *cigar = bam_get_cigar(aln);
 
+    // PATCH TO DEAL WITH LACK OF STRING ON CHR
+    // Add 'chr' prefix if not already present
+    if(chr.substr(0, 3) != "chr") {
+        chr = "chr" + chr;
+    }
+
+    
     j1.chrom = chr;
     j1.start = read_pos; //maintain start pos of junction
     j1.thick_start = read_pos;
