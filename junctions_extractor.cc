@@ -153,13 +153,11 @@ int JunctionsExtractor::add_junction(Junction j1) {
         return 0;
     }
 
-    //Construct key chr:start-end:strand
-    stringstream s1;
-    string start, end;
-    string CB,UB;
-    s1 << j1.start; start = s1.str();
-    s1 << j1.CB; CB = s1.str();
-    s1 << j1.UB; UB = s1.str();
+    //Construct key chr:start-end:strand:CB:UB
+    string start = common::num_to_str(j1.start);
+    string end = common::num_to_str(j1.end);
+    string CB = j1.CB;
+    string UB = j1.UB;
     //since ?,+,- sort differently on different systems
     string strand_proxy;
     if(j1.strand == "+") {
@@ -350,32 +348,51 @@ void JunctionsExtractor::set_junction_barcode(bam1_t *aln, Junction& j1) {
 
 //Parse junctions from the read and store in junction map
 int JunctionsExtractor::parse_alignment_into_junctions(bam_hdr_t *header, bam1_t *aln) {
+    if (header == NULL || aln == NULL) {
+        return 0;
+    }
+
     int n_cigar = aln->core.n_cigar;
-    Junction j1;
-    uint8_t *cb = bam_aux_get(aln, "CB");  // Get the cell barcode
-    //uint8_t *ub = bam_aux_get(aln, "UB");  // Get the UMI
-    //if((cb==NULL)||(ub==NULL)){
-    //    return 0;
-    //}
-    
-    // PATCH TO DEAL WITH UM INSTEAD OF UB
-    uint8_t *ub = bam_aux_get(aln, "UB");  // Try UB first
-    if(ub == NULL) {
-    ub = bam_aux_get(aln, "UM");  // Fall back to UM
-    }
-    if((cb==NULL)||(ub==NULL)){
+    if (n_cigar <= 1) { // max one cigar operation exists, likely all matches
         return 0;
     }
-    
-    j1.CB = bam_aux2Z(cb); 
-    j1.UB = bam_aux2Z(ub);
-    if (n_cigar <= 1) // max one cigar operation exists(likely all matches)
-        return 0;
 
     int chr_id = aln->core.tid;
+    if (chr_id < 0 || chr_id >= header->n_targets) {
+        return 0;
+    }
+
+    uint32_t *cigar = bam_get_cigar(aln);
+    if (cigar == NULL) {
+        return 0;
+    }
+
+    Junction j1;
+
+    uint8_t *cb = bam_aux_get(aln, "CB");  // cell barcode
+    uint8_t *ub = bam_aux_get(aln, "UB");  // UMI
+
+    // SCALE BAMs use UM rather than UB.
+    if (ub == NULL) {
+        ub = bam_aux_get(aln, "UM");
+    }
+
+    if ((cb == NULL) || (ub == NULL)) {
+        return 0;
+    }
+
+    char *cb_str = bam_aux2Z(cb);
+    char *ub_str = bam_aux2Z(ub);
+
+    if (cb_str == NULL || ub_str == NULL) {
+        return 0;
+    }
+
+    j1.CB = string(cb_str);
+    j1.UB = string(ub_str);
+
     int read_pos = aln->core.pos;
     string chr(header->target_name[chr_id]);
-    uint32_t *cigar = bam_get_cigar(aln);
 
     // PATCH TO DEAL WITH LACK OF STRING ON CHR
     // Add 'chr' prefix if not already present
@@ -499,7 +516,6 @@ int JunctionsExtractor::identify_junctions_from_BAM() {
         //open BAM for reading
         samFile *in = sam_open(bam_.c_str(), "r");
         //
-        cout<<"test1"<<endl;
         if(in == NULL) {
             throw runtime_error("Unable to open BAM/SAM file.\n\n");
         }
@@ -519,20 +535,14 @@ int JunctionsExtractor::identify_junctions_from_BAM() {
             sam_close(in);
             throw runtime_error("Unable to iterate to region within BAM.\n\n");
         }
-        cout<<"test2"<<endl;
         //Initiate the alignment record
         bam1_t *aln = bam_init1();
-        cout<<"test2"<<endl;
         while(sam_itr_next(in, iter, aln) >= 0) {
             parse_alignment_into_junctions(header, aln);
         }
-        cout<<"test3"<<endl;
         hts_itr_destroy(iter);
-        cout<<"test4"<<endl;
         hts_idx_destroy(idx);
-        cout<<"test5"<<endl;
         bam_destroy1(aln);
-        cout<<"test6"<<endl;
         //bam_hdr_destroy(header);
         sam_close(in);
     }
